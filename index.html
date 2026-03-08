@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Interactive 3D city simulation game built with Three.js" />
+  <title>City Sim — Build Your City</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script type="module" crossorigin src="./assets/index-DV8RJx3m.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CG570HKj.css">
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- HUD -->
+  <header id="hud-top">
+    <div class="hud-logo">🏙️ <span>CitySim</span></div>
+    <div id="resource-bar">
+      <div class="resource" id="res-pop"><span class="icon">👥</span><span class="label">Population</span><span class="value" id="val-pop">0</span></div>
+      <div class="resource" id="res-money"><span class="icon">💰</span><span class="label">Money</span><span class="value" id="val-money">5000</span></div>
+      <div class="resource" id="res-energy"><span class="icon">⚡</span><span class="label">Energy</span><span class="value" id="val-energy">0</span></div>
+    </div>
+    <div id="time-display">
+      <span id="time-icon">☀️</span>
+      <span id="time-text">Day 1</span>
+    </div>
+    <div id="toolbar">
+      <button class="toolbar-btn" id="btn-newgame" title="New Game (N)">🆕</button>
+      <button class="toolbar-btn" id="btn-save" title="Save (Ctrl+S)">💾</button>
+      <button class="toolbar-btn" id="btn-load" title="Load (L)">📂</button>
+      <button class="toolbar-btn" id="btn-stats" title="Stats (S)">📊</button>
+      <button class="toolbar-btn" id="btn-mute" title="Mute (M)">🔊</button>
+      <button class="toolbar-btn" id="help-btn" title="Help (H)">❓</button>
+    </div>
+  </header>
+
+  <!-- Building Palette -->
+  <aside id="build-palette">
+    <h3>Build</h3>
+    <button class="build-btn active" data-type="residential" id="btn-residential">
+      <span class="btn-icon">🏠</span>
+      <span class="btn-label">House</span>
+      <span class="btn-cost">$100</span>
+      <kbd class="btn-key">1</kbd>
+    </button>
+    <button class="build-btn" data-type="commercial" id="btn-commercial">
+      <span class="btn-icon">🏢</span>
+      <span class="btn-label">Office</span>
+      <span class="btn-cost">$250</span>
+      <kbd class="btn-key">2</kbd>
+    </button>
+    <button class="build-btn" data-type="industrial" id="btn-industrial">
+      <span class="btn-icon">🏭</span>
+      <span class="btn-label">Factory</span>
+      <span class="btn-cost">$400</span>
+      <kbd class="btn-key">3</kbd>
+    </button>
+    <button class="build-btn" data-type="park" id="btn-park">
+      <span class="btn-icon">🌳</span>
+      <span class="btn-label">Park</span>
+      <span class="btn-cost">$50</span>
+      <kbd class="btn-key">4</kbd>
+    </button>
+    <button class="build-btn" data-type="road" id="btn-road">
+      <span class="btn-icon">🛤️</span>
+      <span class="btn-label">Road</span>
+      <span class="btn-cost">$25</span>
+      <kbd class="btn-key">5</kbd>
+    </button>
+    <hr />
+    <button class="build-btn demolish-btn" data-type="demolish" id="btn-demolish">
+      <span class="btn-icon">🗑️</span>
+      <span class="btn-label">Demolish</span>
+      <span class="btn-cost">Free</span>
+      <kbd class="btn-key">D</kbd>
+    </button>
+  </aside>
+
+  <!-- Tooltip -->
+  <div id="tooltip" class="hidden">
+    <span id="tooltip-text"></span>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast-hidden"></div>
+
+  <!-- Speed Controls -->
+  <div id="speed-controls">
+    <button class="speed-btn" data-speed="0" id="btn-pause">⏸</button>
+    <button class="speed-btn active" data-speed="1" id="btn-1x">1×</button>
+    <button class="speed-btn" data-speed="3" id="btn-3x">3×</button>
+  </div>
+
+  <!-- Help Modal -->
+  <div id="help-overlay" class="help-hidden">
+    <div id="help-modal">
+      <button id="help-close">✕</button>
+      <h2>🏙️ CitySim — Game Guide</h2>
+
+      <div class="help-section">
+        <h3>🎯 Objective</h3>
+        <p>Build and manage a thriving city! Place buildings, manage resources, and watch your city come alive with traffic and a dynamic day/night cycle.</p>
+      </div>
+
+      <div class="help-section">
+        <h3>🏗️ Building Types</h3>
+        <div class="help-grid">
+          <div class="help-card">
+            <span class="help-card-icon">🏠</span>
+            <strong>House — $100</strong>
+            <p>Residential building. Increases <em>population</em> by +10 per tick. Consumes money (−2) and energy (−1).</p>
+          </div>
+          <div class="help-card">
+            <span class="help-card-icon">🏢</span>
+            <strong>Office — $250</strong>
+            <p>Commercial building. Generates <em>money</em> (+8 per tick). Consumes energy (−3). No population change.</p>
+          </div>
+          <div class="help-card">
+            <span class="help-card-icon">🏭</span>
+            <strong>Factory — $400</strong>
+            <p>Industrial building. Produces <em>energy</em> (+12 per tick). Consumes money (−1). No population change.</p>
+          </div>
+          <div class="help-card">
+            <span class="help-card-icon">🌳</span>
+            <strong>Park — $50</strong>
+            <p>Adds greenery with trees. Provides a <em>+5% happiness bonus</em> per park that multiplies population growth.</p>
+          </div>
+          <div class="help-card">
+            <span class="help-card-icon">🛤️</span>
+            <strong>Road — $25</strong>
+            <p>Flat road tiles. Connect roads together and <em>cars will spawn</em> and drive along them!</p>
+          </div>
+          <div class="help-card">
+            <span class="help-card-icon">🗑️</span>
+            <strong>Demolish — Free</strong>
+            <p>Remove any placed building or road. You can also <em>right-click</em> any cell to quick-demolish.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="help-section">
+        <h3>📊 Resources</h3>
+        <ul>
+          <li><strong>👥 Population</strong> — Grows from houses. More parks = faster growth (happiness bonus).</li>
+          <li><strong>💰 Money</strong> — Start with $5,000. Earned by Offices, spent when placing buildings and per-tick upkeep.</li>
+          <li><strong>⚡ Energy</strong> — Produced by Factories, consumed by Houses and Offices. Keep it positive!</li>
+        </ul>
+      </div>
+
+      <div class="help-section">
+        <h3>🎮 Controls & Keyboard Shortcuts</h3>
+        <ul>
+          <li><strong>Left Click</strong> — Place the selected building on an empty cell.</li>
+          <li><strong>Right Click</strong> — Quick demolish the clicked cell.</li>
+          <li><strong>Scroll Wheel</strong> — Zoom in / out.</li>
+          <li><strong>Left Drag</strong> (on empty space) — Rotate the camera.</li>
+          <li><strong>Middle Drag</strong> — Pan the camera.</li>
+          <li><kbd>1</kbd>–<kbd>5</kbd> — Select building tool (House, Office, Factory, Park, Road).</li>
+          <li><kbd>D</kbd> — Switch to Demolish mode.</li>
+          <li><kbd>Space</kbd> — Pause / Resume simulation.</li>
+          <li><kbd>H</kbd> — Toggle this help screen.</li>
+          <li><kbd>S</kbd> — Open Stats dashboard.</li>
+          <li><kbd>Ctrl+S</kbd> — Quick save.</li>
+          <li><kbd>L</kbd> — Load saved city.</li>
+          <li><kbd>M</kbd> — Mute / Unmute sounds.</li>
+        </ul>
+      </div>
+
+      <div class="help-section">
+        <h3>🌅 Day / Night Cycle</h3>
+        <p>The sun moves across the sky automatically. At night, building windows glow warm. The sky transitions through sunrise, day, sunset, and night colors. The cycle icon in the top bar shows ☀️ or 🌙.</p>
+      </div>
+
+      <div class="help-section">
+        <h3>🚗 Vehicles</h3>
+        <p>Place <strong>connected road tiles</strong> and small colored cars will automatically spawn and drive along them. Up to 15 cars can be on the roads at once.</p>
+      </div>
+
+      <div class="help-section">
+        <h3>💾 Save & Load</h3>
+        <p>Your city <em>auto-saves every 30 seconds</em>. Use the 💾 button or <kbd>Ctrl+S</kbd> to manual save. Press <kbd>L</kbd> or click 📂 to load. Saved cities persist even after closing the browser.</p>
+      </div>
+
+      <div class="help-section">
+        <h3>📊 Stats Dashboard</h3>
+        <p>Press <kbd>S</kbd> or click 📊 to view live graphs tracking your city's population, money, and energy over time.</p>
+      </div>
+
+      <div class="help-section">
+        <h3>⏱️ Speed Controls</h3>
+        <ul>
+          <li><strong>⏸ Pause</strong> / <kbd>Space</kbd> — Freeze the simulation (you can still build).</li>
+          <li><strong>1×</strong> — Normal simulation speed.</li>
+          <li><strong>3×</strong> — Fast-forward the simulation.</li>
+        </ul>
+      </div>
+
+      <div class="help-section help-tips">
+        <h3>💡 Tips</h3>
+        <ul>
+          <li>Build <strong>Factories first</strong> to generate energy before scaling up houses.</li>
+          <li>Place <strong>Offices</strong> early to keep your income positive.</li>
+          <li>Sprinkle <strong>Parks</strong> for the happiness multiplier on population growth.</li>
+          <li>Create a <strong>road network</strong> to see your city come alive with car traffic!</li>
+        </ul>
+      </div>
+
+      <p class="help-footer">Press <kbd>H</kbd> or click ❓ to toggle this help screen.</p>
+    </div>
+  </div>
+
+</body>
+</html>
